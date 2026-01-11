@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Tugas Hari Ini</title>
+
+  <!-- Tailwind -->
+  <!-- <script src="https://cdn.tailwindcss.com"></script> -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+	
+  <style type="text/tailwindcss">      @theme {        --color-clifford: #da373d;      }    </style>
+  <style>
+  body {
+    background: linear-gradient(180deg, #eef2ff, #f8fafc);
+  }
+
+  /* ===== Custom Round Checkbox ===== */
+  .round-check {
+    width: 22px;
+    height: 22px;
+    border-radius: 9999px;
+    border: 2px solid #cbd5e1; /* slate-300 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .round-check.checked {
+    background-color: #3b82f6; /* blue-500 */
+    border-color: #3b82f6;
+  }
+
+  .round-check i {
+    font-size: 12px;
+    color: white;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.15s ease;
+  }
+
+  .round-check.checked i {
+    opacity: 1;
+    transform: scale(1);
+  }
+  
+/* Animasi pindah task secara natural */
+.move-to-bottom {
+  transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 0.3s ease;
+  opacity: 0.6;
+}
+
+</style>
+
+</head>
+
+<body class="min-h-screen flex justify-center">
+
+<!-- CONTAINER -->
+<div class="w-full max-w-[500px] min-h-screen bg-white shadow-xl relative flex flex-col">
+
+  <!-- HEADER -->
+  <div class="px-6 pt-6 pb-4 shrink-0">
+    <h1 class="text-2xl font-semibold text-gray-900 text-center">
+      Tugas Hari Ini
+    </h1>
+
+   <div class="relative mt-4">
+	  <input
+		id="search"
+		placeholder="Cari tugas…"
+		oninput="handleSearchInput()"
+		class="w-full border border-gray-200 rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+	  >
+
+	  <!-- Tombol X -->
+	<button
+  id="clearSearchBtn"
+  onclick="clearSearch()"
+  class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+>
+  <i class="fa-solid fa-xmark"></i>
+</button>
+
+
+	</div>
+
+  </div>
+
+
+<!-- LIST (FLEXIBLE HEIGHT) -->
+<div
+  id="list"
+  class="flex-1 overflow-y-auto px-5 py-4 space-y-3"
+>
+
+  <!-- EMPTY STATE (Panduan) -->
+  <div
+    id="emptyState"
+    class="text-center text-sm text-gray-400 mt-10 hidden"
+  >
+    <p class="mb-2">Belum ada tugas hari ini ✨</p>
+    <p>Tekan tombol <strong>+</strong> di bawah untuk menambahkan tugas baru.</p>
+  </div>
+
+</div>
+
+
+  <!-- FLOATING ADD BUTTON -->
+  <button
+    onclick="openAddPopup()"
+    class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-blue-500 hover:bg-blue-600 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-xl active:scale-95 transition z-40"
+  >
+    <i class="fa-solid fa-plus text-lg"></i>
+  </button>
+
+  <!-- POPUP -->
+  <div id="popup" class="fixed inset-0 bg-black/40 hidden items-end justify-center z-50">
+    <div class="bg-white w-full max-w-[500px] rounded-t-3xl p-6 relative">
+
+      <!-- Close -->
+      <button
+        onclick="closePopup()"
+        class="absolute top-4 right-5 text-gray-400 hover:text-gray-600"
+      >
+        <i class="fa-solid fa-xmark text-xl"></i>
+      </button>
+
+      <h2 id="popupTitle" class="text-lg font-semibold text-gray-900 mb-4">
+        Tambah Tugas
+      </h2>
+
+<div class="relative mb-5">
+  <input
+    id="input"
+    placeholder="Tulis tugas di sini…"
+    onkeydown="handleInputKey(event)"
+    class="w-full border border-gray-200 rounded-xl px-4 py-4 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
+  >
+
+  <!-- ICON KIRIM -->
+<button
+  onclick="save()"
+  type="button"
+  class="absolute right-3 top-1/2 -translate-y-1/2 text-blue-500 hover:text-blue-600 active:scale-95 transition cursor-pointer"
+  title="Simpan"
+>
+  <i class="fa-solid fa-arrow-up"></i>
+</button>
+
+</div>
+
+  </div>
+
+</div>
+
+<script>
+let raw = JSON.parse(localStorage.getItem("catatan") || "[]");
+
+let data = raw
+  .filter(item => item && typeof item === "object" && typeof item.text === "string")
+  .map(item => ({
+    id: item.id || Date.now() + Math.random(),
+    text: item.text,
+    done: !!item.done
+  }));
+
+// let dragIndex = null;
+let editIndex = null;
+
+// let placeholder = document.createElement("div");
+// placeholder.className =
+//   "h-16 border-2 border-dashed border-blue-400 rounded-2xl bg-blue-50/30";
+
+render();
+
+function saveData() {
+  localStorage.setItem("catatan", JSON.stringify(data));
+}
+
+function handleSearchInput() {
+  const btn = document.getElementById("clearSearchBtn");
+  const hasValue = search.value.length > 0;
+
+  if (btn) {
+    btn.classList.toggle("hidden", !hasValue);
+  }
+
+  render();
+}
+
+
+function clearSearch() {
+  const btn = document.getElementById("clearSearchBtn");
+
+  search.value = "";
+
+  if (btn) {
+    btn.classList.add("hidden");
+  }
+
+  render();
+}
+
+
+function openAddPopup() {
+  editIndex = null;
+  popupTitle.innerText = "Tambah Tugas";
+  input.value = "";
+  popup.classList.remove("hidden");
+  popup.classList.add("flex");
+}
+
+function openEditPopup(index) {
+  editIndex = index;
+  popupTitle.innerText = "Edit Tugas";
+  input.value = data[index].text;
+  popup.classList.remove("hidden");
+  popup.classList.add("flex");
+}
+
+function closePopup() {
+  popup.classList.add("hidden");
+  popup.classList.remove("flex");
+}
+
+function handleInputKey(e) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    save();
+  }
+}
+
+
+function save() {
+  if (!input.value) return;
+
+  if (editIndex !== null) {
+    data[editIndex].text = input.value;
+  } else {
+   data.unshift({
+  id: Date.now(),
+  text: input.value.trim(),
+  done: false
+});
+
+
+  }
+
+  saveData();
+  closePopup();
+  render();
+}
+
+function toggleById(id) {
+  const index = data.findIndex(item => item.id === id);
+  if (index === -1) return;
+
+  const el = document.querySelector(`[data-id="${id}"]`);
+  if (!el) return;
+
+  const listEl = document.getElementById("list");
+  const items = [...listEl.children];
+
+  const item = data[index];
+  const isChecking = !item.done; // true = checklist, false = unchecklist
+
+  // =========================
+  // 1. UPDATE VISUAL DULU
+  // =========================
+  const checkEl = el.querySelector(".round-check");
+  const textEl = el.querySelector("span");
+
+  checkEl.classList.toggle("checked", isChecking);
+  textEl.classList.toggle("line-through", isChecking);
+  textEl.classList.toggle("text-gray-400", isChecking);
+  textEl.classList.toggle("text-gray-800", !isChecking);
+
+  // =========================
+  // 2. HITUNG JARAK TUJUAN
+  // =========================
+  const startRect = el.getBoundingClientRect();
+
+  const targetEl = isChecking
+    ? items[items.length - 1] // ke bawah
+    : items[0];               // ke atas
+
+  const endRect = targetEl.getBoundingClientRect();
+
+  const distance = endRect.top - startRect.top;
+
+  // =========================
+  // 3. ANIMASI
+  // =========================
+  el.style.transform = isChecking
+    ? "translateY(-8px)"   // checklist: naik dikit
+    : "translateY(8px)";   // uncheck: turun dikit
+
+  requestAnimationFrame(() => {
+    el.classList.add("move-to-bottom");
+    el.style.transform = `translateY(${distance}px)`;
+  });
+
+  // =========================
+  // 4. SETELAH ANIMASI → UPDATE DATA
+  // =========================
+  setTimeout(() => {
+    const moved = data.splice(index, 1)[0];
+    moved.done = isChecking;
+
+    if (isChecking) {
+      data.push(moved);
+    } else {
+      data.unshift(moved);
+    }
+
+    saveData();
+    render();
+  }, 480);
+}
+
+function remove(i) {
+  data.splice(i, 1);
+  saveData();
+  render();
+}
+
+function render() {
+  // =========================
+  // AMBIL EMPTY STATE
+  // =========================
+  const emptyState = document.getElementById("emptyState");
+
+  // =========================
+  // HAPUS ITEM SAJA (BUKAN EMPTY STATE)
+  // =========================
+  [...list.children].forEach(child => {
+    if (child !== emptyState) child.remove();
+  });
+
+  const keyword = search.value.toLowerCase();
+
+  // =========================
+  // FILTER DATA
+  // =========================
+  const filtered = data.filter(item => {
+    if (!item || typeof item.text !== "string") return false;
+    return item.text.toLowerCase().includes(keyword);
+  });
+
+  // =========================
+  // EMPTY STATE (PANDUAN)
+  // =========================
+  if (filtered.length === 0) {
+    emptyState.classList.remove("hidden");
+    return;
+  } else {
+    emptyState.classList.add("hidden");
+  }
+
+  // =========================
+  // RENDER LIST
+  // =========================
+  filtered.forEach(item => {
+    const el = document.createElement("div");
+    el.dataset.id = item.id;
+
+    el.className =
+      "flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-4 shadow-sm";
+
+    // el.draggable = true;
+
+    // ===== DRAG START =====
+    // el.ondragstart = e => {
+    //   dragIndex = data.findIndex(d => d.id === item.id);
+    //   e.dataTransfer.setData("text/plain", item.id);
+    //   e.dataTransfer.effectAllowed = "move";
+    //   setTimeout(() => el.classList.add("opacity-0"), 0);
+    // };
+
+    // el.ondragend = () => {
+    //   el.classList.remove("opacity-0");
+    //   placeholder.remove();
+    //   dragIndex = null;
+    // };
+
+    // ===== DRAG OVER =====
+    // el.ondragover = e => {
+    //   e.preventDefault();
+
+    //   const rect = el.getBoundingClientRect();
+    //   const offset = e.clientY - rect.top;
+    //   const middle = rect.height / 2;
+
+    //   if (offset < middle) {
+    //     list.insertBefore(placeholder, el);
+    //   } else {
+    //     list.insertBefore(placeholder, el.nextSibling);
+    //   }
+    // };
+
+    el.innerHTML = `
+      <div
+        class="round-check ${item.done ? "checked" : ""}"
+        onclick="toggleById(${item.id})"
+        title="Selesai"
+      >
+        <i class="fa-solid fa-check"></i>
+      </div>
+
+      <span
+        class="flex-1 text-sm cursor-pointer select-none ${
+          item.done
+            ? "line-through text-gray-400"
+            : "text-gray-800"
+        }"
+        onclick="toggleById(${item.id})"
+      >
+        ${item.text}
+      </span>
+
+      <div class="flex items-center gap-3 ml-2">
+        <button
+          onclick="openEditPopup(${data.indexOf(item)})"
+          class="text-gray-400 hover:text-blue-500 transition"
+          title="Edit"
+        >
+          <i class="fa-solid fa-pen text-xs"></i>
+        </button>
+
+        <button
+          onclick="remove(${data.indexOf(item)})"
+          class="text-gray-400 hover:text-red-500 transition"
+          title="Hapus"
+        >
+          <i class="fa-solid fa-trash text-xs"></i>
+        </button>
+      </div>
+    `;
+
+    list.appendChild(el);
+  });
+}
+// ===============================
+// DRAG & DROP (GLOBAL LIST HANDLER)
+// ===============================
+
+// list.ondragover = e => {
+//   e.preventDefault();
+// };
+
+// list.ondrop = e => {
+//   e.preventDefault();
+
+//   if (dragIndex === null) return;
+
+//   const children = [...list.children];
+//   const placeholderIndex = children.indexOf(placeholder);
+
+//   if (placeholderIndex === -1) return;
+
+//   let newIndex = placeholderIndex;
+
+//   if (dragIndex < newIndex) {
+//     newIndex--;
+//   }
+
+//   if (newIndex === dragIndex) return;
+
+//   const moved = data.splice(dragIndex, 1)[0];
+//   data.splice(newIndex, 0, moved);
+
+//   saveData();
+//   render();
+// };
+
+
+</script>
+
+
+</body>
+</html>
